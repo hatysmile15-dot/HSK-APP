@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HSK Flashcards - JSON Data</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Hiệu ứng lật thẻ mượt mà */
+        .fade-in { animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen flex flex-col items-center justify-center p-4 font-sans text-slate-800">
+
+    <div class="w-full max-w-lg bg-white rounded-3xl shadow-xl overflow-hidden flex flex-col h-[550px]">
+        
+        <!-- Header -->
+        <div class="bg-indigo-600 text-white p-5 flex justify-between items-center shrink-0">
+            <h1 class="text-xl font-bold">Luyện Từ Vựng</h1>
+            <span id="counter" class="bg-indigo-800 px-3 py-1 rounded-full text-sm font-semibold">Đang tải dữ liệu...</span>
+        </div>
+
+        <!-- Màn hình lỗi (nếu không tìm thấy file json) -->
+        <div id="error-screen" class="hidden flex-1 flex flex-col items-center justify-center p-8 text-center text-red-500">
+            <div class="text-5xl mb-4">⚠️</div>
+            <h2 class="text-xl font-bold mb-2">Không thể tải dữ liệu</h2>
+            <p class="text-sm text-slate-600">Vui lòng đảm bảo file <b>tuvung.json</b> nằm cùng thư mục và bạn đang chạy ứng dụng qua Local Server.</p>
+        </div>
+
+        <!-- Khu vực Flashcard chính -->
+        <div id="flashcard-screen" class="flex-1 flex flex-col p-8 hidden relative">
+            
+            <!-- Cấp độ HSK -->
+            <div class="absolute top-4 left-6">
+                <span id="card-level" class="text-xs font-bold text-slate-400 uppercase tracking-widest border px-2 py-1 rounded">HSK</span>
+            </div>
+
+            <!-- Mặt trước: Chữ Hán -->
+            <div class="flex-1 flex items-center justify-center mt-4">
+                <h2 id="card-hanzi" class="text-8xl font-medium text-slate-800">...</h2>
+            </div>
+
+            <!-- Mặt sau: Pinyin & Nghĩa (Mặc định ẩn) -->
+            <div id="card-back" class="hidden flex-col items-center justify-center mb-8 fade-in text-center">
+                <p id="card-pinyin" class="text-3xl text-indigo-500 font-medium mb-3">...</p>
+                <p id="card-meaning" class="text-lg text-slate-600 font-medium leading-relaxed">...</p>
+            </div>
+
+            <!-- Nút Xem đáp án -->
+            <button id="btn-show" onclick="showAnswer()" class="w-full mt-auto bg-indigo-50 hover:bg-indigo-100 text-indigo-600 font-bold py-4 rounded-xl transition duration-200 text-lg">
+                Hiển thị đáp án
+            </button>
+
+            <!-- Cụm nút Điều hướng (Hiện sau khi xem đáp án) -->
+            <div id="nav-buttons" class="hidden w-full mt-auto flex gap-3">
+                <button onclick="prevCard()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold py-4 rounded-xl transition">
+                    ⬅️ Trở lại
+                </button>
+                <button onclick="nextCard()" class="flex-[2] bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-4 rounded-xl transition shadow-lg shadow-indigo-200">
+                    Tiếp theo ➡️
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Hướng dẫn ngắn bên dưới -->
+    <p class="text-slate-400 text-sm mt-6">Dữ liệu được trích xuất từ file tuvung.json của bạn.</p>
+
+    <!-- Script xử lý Logic -->
+    <script>
+        let vocabData = [];
+        let currentIndex = 0;
+
+        // 1. Tải dữ liệu từ file tuvung.json
+        async function loadData() {
+            try {
+                const response = await fetch('tuvung.json');
+                if (!response.ok) throw new Error('Network response was not ok');
+                
+                vocabData = await response.json();
+                
+                if (vocabData.length > 0) {
+                    document.getElementById('flashcard-screen').classList.remove('hidden');
+                    document.getElementById('flashcard-screen').classList.add('flex');
+                    updateCard();
+                }
+            } catch (error) {
+                console.error("Lỗi tải dữ liệu:", error);
+                document.getElementById('counter').innerText = "Lỗi";
+                document.getElementById('error-screen').classList.remove('hidden');
+            }
+        }
+
+        // 2. Hiển thị thẻ hiện tại
+        function updateCard() {
+            const word = vocabData[currentIndex];
+            
+            // Xử lý dữ liệu dựa theo cấu trúc JSON bạn cung cấp
+            const hanzi = word.simplified || 'N/A';
+            const level = (word.level && word.level.length > 0) ? word.level.join(', ') : 'N/A';
+            
+            // Lấy pinyin và meaning từ mảng forms[0]
+            let pinyin = 'N/A';
+            let meaning = 'N/A';
+            if (word.forms && word.forms.length > 0) {
+                pinyin = word.forms[0].transcriptions.pinyin || 'N/A';
+                meaning = word.forms[0].meanings.join('; ') || 'N/A';
+            }
+
+            // Gắn dữ liệu lên giao diện
+            document.getElementById('card-hanzi').innerText = hanzi;
+            document.getElementById('card-pinyin').innerText = pinyin;
+            document.getElementById('card-meaning').innerText = meaning;
+            document.getElementById('card-level').innerText = level;
+            document.getElementById('counter').innerText = `${currentIndex + 1} /${vocabData.length}`;
+
+            // Reset trạng thái hiển thị
+            document.getElementById('card-back').classList.add('hidden');
+            document.getElementById('card-back').classList.remove('flex');
+            document.getElementById('btn-show').classList.remove('hidden');
+            document.getElementById('nav-buttons').classList.add('hidden');
+        }
+
+        // 3. Nút hiển thị đáp án
+        function showAnswer() {
+            document.getElementById('card-back').classList.remove('hidden');
+            document.getElementById('card-back').classList.add('flex');
+            document.getElementById('btn-show').classList.add('hidden');
+            document.getElementById('nav-buttons').classList.remove('hidden');
+            document.getElementById('nav-buttons').classList.add('flex');
+        }
+
+        // 4. Nút qua bài / lùi bài
+        function nextCard() {
+            if (currentIndex < vocabData.length - 1) {
+                currentIndex++;
+                updateCard();
+            } else {
+                alert("Bạn đã học hết danh sách từ vựng!");
+            }
+        }
+
+        function prevCard() {
+            if (currentIndex > 0) {
+                currentIndex--;
+                updateCard();
+            }
+        }
+
+        // Bắt đầu ứng dụng khi load xong trang
+        window.onload = loadData;
+    </script>
+</body>
+</html>
